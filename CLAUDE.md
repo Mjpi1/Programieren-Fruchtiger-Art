@@ -13,13 +13,15 @@ taxes. Economic decisions affect atmospheric CO2, and CO2 affects growth,
 taxes and survival. The game should entertain and raise ecological awareness.
 
 The group's own project description (German) and the school's project frame
-are added to the repo separately by the group.
+are added to the repo separately by the group. The project description is
+old. Where it disagrees with this file, this file is right.
 
 ## School constraints that shape the work
 
 - Final hand-in: 15 January 2027. Development is part-time.
 - A relational SQL database is mandatory. Group of three: at least 6 tables
-  and 5 relationships (the current schema has 9 and 8).
+  and 5 relationships (the current schema has 9 and 8), and at least 7 use
+  cases.
 - Every group member must be able to explain all code. The teacher may
   interview them. No black boxes.
 - Commits are graded: many small commits spread over the whole project.
@@ -45,32 +47,45 @@ are added to the repo separately by the group.
 
 ## Technology
 
-- Godot 4 with GDScript. **OPEN:** exact Godot version.
+- Godot 4.7 with GDScript. The Godot project is in the folder
+  `programieren-fruchtiger-art`.
 - SQLite as the database. Suggested: the godot-sqlite addon. **OPEN:** the
   group has not confirmed a specific plugin.
 - GitHub repository and a Kanban board already exist.
-- Windows 10, at first one shared computer. Each person should commit under
-  their own Git name.
+- Windows 10, one shared computer. All commits go out under the same Git name
+  and account. The group has decided that this does not matter.
 
 ## Architecture principles
 
 - During play all data lives in memory. The database is used for loading and
   saving only. No database queries per frame; saving is batched.
-- The simulation is tick-based (the "heartbeat"). Everything changes only on
-  ticks. Offline progress later means running the missed ticks.
-- Values that can be calculated are never stored (see the formulas below).
+- The simulation advances in ticks (the "heartbeat"). The heartbeat is only
+  our way of handling time as developers. It is not a game mechanic.
+- The game must not feel tick-based. It must feel continuous. The player never
+  waits for a tick: actions such as felling work at any moment and take effect
+  at once.
+- Offline progress later means running the missed ticks.
+- Values that can be calculated are never stored.
 - Balancing numbers live in database tables, not in code.
 
 ## Game concept (decided)
 
-### What happens on each tick
+### What the heartbeat does
 
-1. Global emissions are added to the total CO2 emitted. Humanity burns fossil
-   fuel, so this total never stops rising.
-2. Every tree grows.
-3. Atmospheric CO2 is recalculated.
-4. The active person ages and may die. An heir then takes over at age 20.
-5. At the end of a tax period, income tax is charged.
+Ticks are very short, so that the game feels continuous. The tick length is
+set by whatever has to happen most often (probably tree growth). Not
+everything happens on every tick: slower things such as ageing and emissions
+only happen every so many ticks. The tick length and these intervals are not
+fixed and must stay easy to change during development.
+
+- Trees grow.
+- Global emissions are added to the total CO2 emitted. Humanity burns fossil
+  fuel, so this total keeps rising for the whole game. Whether it rises in a
+  straight line or by some other function is not decided.
+- Atmospheric CO2 is recalculated.
+- The active person ages and may die. There is always an heir, who then takes
+  over at age 20. The family never dies out on its own.
+- At the end of a tax period, income tax is charged.
 
 ### Player actions
 
@@ -81,17 +96,20 @@ are added to the repo separately by the group.
 - Unlock a tree species.
 - Any purchase is only allowed if cash covers the price.
 
-### Formulas
+### Rules the formulas must follow
 
-- Growth per tick: `growth_age += species growth_speed * CO2 factor`
-- Tree size: `size = sqrt(growth_age)`. Steepest at the start, flattens
-  forever, never stops. Growth must feel continuous, with no visible stages.
-- Wood value: `size * wood_value_per_size`
-- CO2 stored in a tree: `size * co2_per_size`
-- Atmospheric CO2: `total_co2_emitted - sum of CO2 stored in living trees`
-- A tree releases on felling exactly what it stored. Felling and replanting is
-  not a net sink. The player must keep enough living biomass to balance the
-  ever-rising emissions, which forces the farm to expand.
+No formula is fixed. The group writes simple starting formulas themselves and
+balances them once a playable test version exists. Do not invent formulas or
+settle them silently. Whatever formulas are used must follow these rules:
+
+- Trees grow continuously, with no visible stages.
+- How far a tree has grown decides its wood value and how much CO2 it has
+  taken out of the atmosphere.
+- A tree can be felled at any time. Felling gives off exactly as much CO2 as
+  the tree took out of the atmosphere while growing. Felling and replanting is
+  therefore not a net sink.
+- The player must keep enough living trees to balance the ever-rising
+  emissions, which forces the farm to expand.
 - More CO2 means faster growth, less CO2 means slower growth.
 - Planting must only pay off after the tree has grown for some time. The
   player has to judge the best moment to fell.
@@ -102,7 +120,7 @@ are added to the repo separately by the group.
   sales), not on profit. Progressive brackets. High CO2 raises the rate. It is
   always deducted and may push cash below zero.
 - Negative cash: nothing can be bought. Felling stays possible. A short
-  payment deadline starts.
+  payment deadline starts. It ends as soon as cash is zero or positive again.
 - Inheritance tax: charged at a generation change on positive cash only.
   Progressive, so hoarding cash is punished. It can never cause debt.
 - Intended conflict: too much cash is lost to inheritance tax, too much
@@ -142,7 +160,16 @@ data types. Foreign keys must be switched on for every connection.
 
 All numbers in `seed.sql` are placeholders, not balancing.
 
-## Not part of the core (later)
+The schema was designed by the assistant around its own earlier formulas
+(for example the columns `growth_age`, `growth_speed`, `wood_value_per_size`
+and `co2_per_size`, and the formula comments at the top of `schema.sql`). It
+is a starting point, not a requirement, and may change once the group has
+written its own formulas.
+
+## Megalomaniac extras (not part of the core)
+
+These are only added if there is enough time left after the core is finished.
+Do not build them, and do not prepare for them, before the core is done.
 
 - Axes and fertiliser (upgrades).
 - Fruit production. Apple trees behave like every other tree for now.
@@ -151,25 +178,27 @@ All numbers in `seed.sql` are placeholders, not balancing.
   already.
 - Graphics polish.
 
-## OPEN points with current suggestions
+## OPEN points
 
-These need ruleset columns once decided. The suggestions come from the
-assistant and are not confirmed by the group.
+Not decided. Formulas and numbers come from the group (see "Rules the
+formulas must follow"). Ask, do not settle them.
 
-1. Starting CO2. Must be above zero, otherwise nothing grows at the start.
-2. CO2 effect on growth. Suggested: proportional to CO2, with a reference
-   level at which trees grow at normal speed.
-3. CO2 effect on the tax rate. Suggested: a surcharge rising in a straight
-   line from none at the starting CO2 to a maximum at the CO2 limit.
-4. Death probability by age. Suggested: small per tick at 20, rising steadily
-   to certainty at a maximum age.
-5. Starting farm. Suggested: one plot, same slot count for every plot.
-6. Emission rate. Suggested: constant per tick for now.
-7. All balancing numbers.
+1. Starting CO2.
+2. How CO2 changes the growth speed.
+3. How CO2 changes the tax rate.
+4. Death probability by age: very small at 20, clearly higher at around 98.
+5. Starting farm and the number of trees per plot.
+6. Emission rate and the shape of the emission function.
+7. Real-time length of a tick, how fast a person ages, and how many ticks lie
+   between the slower events.
+8. Tax period length, payment deadline length and how the brackets work
+   (rate on the part above the threshold or on the whole amount). The group
+   treats this as part of balancing.
+9. All balancing numbers.
 
 ## Development order
 
-1. Setup: fix the Godot version, install the SQLite addon.
+1. Setup: install the SQLite addon.
 2. Database: the game creates its database from `schema.sql` and `seed.sql`,
    then saving and loading a game.
 3. Simulation without graphics: heartbeat, growth, emissions and the CO2
