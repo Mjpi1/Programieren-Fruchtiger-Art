@@ -49,8 +49,11 @@ old. Where it disagrees with this file, this file is right.
 
 - Godot 4.7 with GDScript. The Godot project is in the folder
   `programieren-fruchtiger-art`.
-- SQLite as the database. Suggested: the godot-sqlite addon. **OPEN:** the
-  group has not confirmed a specific plugin.
+- SQLite as the database, through the godot-sqlite addon, version 4.9
+  (https://github.com/2shady4u/godot-sqlite). It is installed in
+  `programieren-fruchtiger-art/addons/godot-sqlite` and gives GDScript the
+  class `SQLite`. Only the Windows files of the addon are installed, to keep
+  the repository small.
 - GitHub repository and a Kanban board already exist.
 - Windows 10, one shared computer. All commits go out under the same Git name
   and account. The group has decided that this does not matter.
@@ -198,7 +201,7 @@ formulas must follow"). Ask, do not settle them.
 
 ## Development order
 
-1. Setup: install the SQLite addon.
+1. Setup: install the SQLite addon. Done on 15 November 2026.
 2. Database: the game creates its database from `schema.sql` and `seed.sql`,
    then saving and loading a game.
 3. Simulation without graphics: heartbeat, growth, emissions and the CO2
