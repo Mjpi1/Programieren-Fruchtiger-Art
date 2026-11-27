@@ -68,7 +68,10 @@ old. Where it disagrees with this file, this file is right.
   waits for a tick: actions such as felling work at any moment and take effect
   at once.
 - Offline progress later means running the missed ticks.
-- Values that can be calculated are never stored.
+- Values that can be calculated from other stored data should not be stored.
+  This is a guideline, not a fixed law: when storing is more sensible (for
+  example a constraint the database must enforce), store the value and list
+  the exception under "Decisions" below.
 - Balancing numbers live in database tables, not in code.
 
 ## Game concept (decided)
@@ -106,8 +109,10 @@ balances them once a playable test version exists. Do not invent formulas or
 settle them silently. Whatever formulas are used must follow these rules:
 
 - Trees grow continuously, with no visible stages.
-- How far a tree has grown decides its wood value and how much CO2 it has
-  taken out of the atmosphere.
+- Each tree stores a growth number, which is its size at the moment. Its
+  wood value and the CO2 it holds are calculated from the growth number and
+  a species-specific factor. Growth speed per tick is calculated from the
+  current atmospheric CO2 and the species' base growth speed.
 - A tree can be felled at any time. Felling gives off exactly as much CO2 as
   the tree took out of the atmosphere while growing. Felling and replanting is
   therefore not a net sink.
@@ -140,7 +145,9 @@ settle them silently. Whatever formulas are used must follow these rules:
 ## Database
 
 Files: `schema.sql` (structure) and `seed.sql` (starting rows). Both ran
-without errors in DB Browser for SQLite on 15 November 2026. The game should
+without errors in DB Browser for SQLite on 15 November 2026. The group
+ran without errors in DB Browser for SQLite on 20 November 2026 (the latest
+version). The game should
 build its database from these two files on first start. `.db` files do not
 belong in Git.
 
@@ -153,7 +160,7 @@ belong in Git.
 | `plot` | land with a slot count | save_game |
 | `tree_species` | catalogue: fir, oak, apple | none |
 | `unlocked_species` | species a save game may plant | save_game, tree_species |
-| `tree` | living tree with slot number and growth age | plot, tree_species |
+| `tree` | living tree with slot number, planting tick and growth number (size) | plot, tree_species |
 | `ledger_entry` | every change of cash | save_game |
 
 Enforced by the database: one tree per slot, one living person per save game,
@@ -163,11 +170,96 @@ data types. Foreign keys must be switched on for every connection.
 
 All numbers in `seed.sql` are placeholders, not balancing.
 
+CO2 held by a tree is calculated as growth number × species CO2 factor. This
+is exact only if the growth number never decreases and each unit of growth
+takes the same amount of CO2 from the air (the species factor). See Decisions.
+
 The schema was designed by the assistant around its own earlier formulas
-(for example the columns `growth_age`, `growth_speed`, `wood_value_per_size`
-and `co2_per_size`, and the formula comments at the top of `schema.sql`). It
+(for example the columns `growth_speed`, `wood_value_per_size` and
+`co2_per_size`, and the formula comments at the top of `schema.sql`). It
 is a starting point, not a requirement, and may change once the group has
 written its own formulas.
+
+## Decisions
+
+Decided by the group, most recent first. Add new decisions here as soon as
+they are made.
+
+- 27 November 2026: Testing balancing values set in `seed.sql` so the first
+  simulation can start. Taxes stay a flat 50% (one bracket per tax, at 0).
+  Trees: fir takes 0.1 ppm of CO2 per growth unit, oak 0.2, apple 0.15. With
+  9 fir trees the uptake (0.9 ppm per tick) is close to the emissions (1 ppm
+  per tick). All values can be changed later.
+- 27 November 2026: `save_game` to `person` stays 1 : n. Past generations
+  are kept as rows; exactly one row per save game is living (`death_tick`
+  empty).
+- 27 November 2026: A new heir is a new row in `person` (generation + 1,
+  start_tick = the tick of the death). The old row keeps its death_tick.
+- 25 November 2026: Tree age is not stored. It is calculated as the current
+  tick minus `planted_tick`, which is stored on the `tree` row when the tree
+  is planted. This is needed for the growth formula's t.
+- 20 November 2026: Income tax and inheritance tax are a flat 50% for now.
+  Progression can be added later as more brackets. The database stores this
+  as one bracket per tax, starting at 0.
+- 20 November 2026: Death is checked once a year (every 1 / years_per_tick
+  ticks). The death chance is 0.1% at age 20, plus 0.1% for each further
+  year. Stored in `ruleset` as `death_chance_at_20` and
+  `death_chance_per_year`.
+- 20 November 2026: The payment deadline is stored as an absolute end tick
+  (`tax_deadline_tick`), not as a countdown.
+- 20 November 2026: Emissions are 1 ppm per tick (`emission_per_tick` = 1.0).
+- 20 November 2026: Starting CO2 is stored in `ruleset` as `starting_co2`
+  (400). The growth formula's CO2 reference uses the same value.
+- 20 November 2026: Tree growth. Each tick, the tree's growth number increases
+  by the t-th root of (x · y), where:
+  - x = species growth factor (the species' base growth speed),
+  - y = CO2 factor = current atmospheric CO2 / 400 (so y = 1 at the starting
+    400 ppm),
+  - t = tree age in ticks + 0.1, so t is never 0. (A balancing factor for
+    the age may be added later; it is not decided.)
+  Growth number = sum of these per-tick increases since planting. Young trees
+  grow fast, large trees grow slowly. The growth number only increases, so
+  the CO2 held rule above still holds.
+
+- 18 November 2026: CO2 held by a tree = growth number × species CO2 factor.
+  Condition: the growth number only increases (it is the accumulated size),
+  and each unit of growth takes the same CO2 from the air. Then felling
+  releases exactly the CO2 that was taken in.
+- 18 November 2026: Starting atmospheric CO2 is 400 ppm.
+- 18 November 2026: Ageing and CO2 emissions happen every tick.
+- 18 November 2026: Death chance per year of age: 1 per mille at age 20,
+  plus 1 per mille for each further year.
+- 18 November 2026: Starting farm: one plot with 3 × 3 = 9 empty slots, no
+  trees at the start.
+- 18 November 2026: Emission rate stays constant (`emission_per_tick`).
+- 18 November 2026: No effect of CO2 on the tax rate for now. Can be added
+  later.
+- 18 November 2026: Wood value = growth number × species wood factor.
+- 18 November 2026: Atmospheric CO2 = starting CO2 + total CO2 emitted − CO2
+  held by all living trees. Felling therefore releases the tree's CO2
+  automatically.
+- 18 November 2026: Loss checks run every tick: CO2 at or above the CO2 limit
+  loses (`lost_co2`). If cash is negative, the payment countdown goes down by
+  one each tick; at zero the family is executed (`lost_executed`). If cash is
+  zero or positive, the countdown is reset to its full length.
+
+- 18 November 2026: One ruleset for now. Each save game points to a ruleset,
+  so more rulesets can be added later without changing the structure.
+- 18 November 2026: A tree's growth number is its size. The column
+  `growth_age` is replaced by a growth number, which changes as CO2 changes.
+  Wood value and CO2 held are calculated from it (growth number × species
+  factor), not stored.
+- 18 November 2026: Exception to "do not store calculated values": cash is
+  stored in `save_game`, with `ledger_entry` as the history. Reason: the
+  database must enforce "a deadline exists exactly when cash is negative",
+  and a CHECK constraint cannot sum another table.
+- 18 November 2026: Ruleset tick length is fixed at 1 second for now. It is a
+  balancing value, so it can be changed later. Stored as `seconds_per_tick`.
+- 18 November 2026: Testing ruleset 'standard' set in `seed.sql`: starting
+  cash 1000, tax interval 120 ticks, payment deadline 60 ticks, plot price
+  2000. All values are testing values, not balanced.
+- 15 November 2026: The heir takes over when the active person dies, so the
+  generation change is random. Not at a fixed age.
 
 ## Megalomaniac extras (not part of the core)
 
@@ -186,18 +278,12 @@ Do not build them, and do not prepare for them, before the core is done.
 Not decided. Formulas and numbers come from the group (see "Rules the
 formulas must follow"). Ask, do not settle them.
 
-1. Starting CO2.
-2. How CO2 changes the growth speed.
-3. How CO2 changes the tax rate.
-4. Death probability by age: very small at 20, clearly higher at around 98.
-5. Starting farm and the number of trees per plot.
-6. Emission rate and the shape of the emission function.
-7. Real-time length of a tick, how fast a person ages, and how many ticks lie
-   between the slower events.
-8. Tax period length, payment deadline length and how the brackets work
-   (rate on the part above the threshold or on the whole amount). The group
-   treats this as part of balancing.
-9. All balancing numbers.
+1. Whether the tree age in the root index needs a balancing factor.
+2. Progressive tax brackets. For now both taxes are a flat 50%. The shape of
+   a progression is still open.
+3. Tax period length and payment deadline length. The group treats this as
+   part of balancing.
+4. All balancing numbers.
 
 ## Development order
 
