@@ -5,7 +5,10 @@
 --
 -- Not stored on purpose (always calculated from stored data):
 --   atmospheric CO2 = total_co2_emitted - CO2 stored in living trees
---   tree size       = sqrt(growth_age)
+--   tree age (ticks) = current tick - planted_tick
+--   tree size       = growth_number (the tree's size at the moment)
+--   wood value      = growth_number * wood_value_per_size
+--   CO2 held        = growth_number * co2_per_size
 --   person age      = 20 + (current tick - start_tick) * years_per_tick
 
 PRAGMA foreign_keys = ON;
@@ -19,8 +22,12 @@ CREATE TABLE ruleset (
     co2_limit              REAL    NOT NULL CHECK (co2_limit > 0),
     tax_interval_ticks     INTEGER NOT NULL CHECK (tax_interval_ticks > 0),
     payment_deadline_ticks INTEGER NOT NULL CHECK (payment_deadline_ticks > 0),
+    seconds_per_tick       REAL    NOT NULL CHECK (seconds_per_tick > 0),
     years_per_tick         REAL    NOT NULL CHECK (years_per_tick > 0),
-    plot_price             INTEGER NOT NULL CHECK (plot_price >= 0)
+    plot_price             INTEGER NOT NULL CHECK (plot_price >= 0),
+    starting_co2           REAL    NOT NULL CHECK (starting_co2 > 0),
+    death_chance_at_20     REAL    NOT NULL CHECK (death_chance_at_20 BETWEEN 0 AND 1),
+    death_chance_per_year  REAL    NOT NULL CHECK (death_chance_per_year BETWEEN 0 AND 1)
 ) STRICT;
 
 -- Progressive tax: the rate applies from the threshold upwards.
@@ -98,7 +105,8 @@ CREATE TABLE tree (
     plot_id         INTEGER NOT NULL REFERENCES plot (id) ON DELETE CASCADE,
     slot_number     INTEGER NOT NULL CHECK (slot_number >= 0),
     tree_species_id INTEGER NOT NULL REFERENCES tree_species (id),
-    growth_age      REAL    NOT NULL DEFAULT 0 CHECK (growth_age >= 0),
+    planted_tick    INTEGER NOT NULL CHECK (planted_tick >= 0),
+    growth_number   REAL    NOT NULL DEFAULT 0 CHECK (growth_number >= 0),
     UNIQUE (plot_id, slot_number)
 ) STRICT;
 
